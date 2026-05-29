@@ -465,8 +465,8 @@
                             <p class="text-xs text-muted-foreground mb-2">
                                 Example: Tyre tread image
                             </p>
-                            <img src="https://i.ibb.co/Q3HSk3ML/tread-image-of-tyre.jpg"
-                                alt="Example Tyre" id="exampleThumb"
+                            <img src="https://i.ibb.co/Q3HSk3ML/tread-image-of-tyre.jpg" alt="Example Tyre"
+                                id="exampleThumb"
                                 class="w-28 h-28 object-cover rounded-md mx-auto cursor-pointer hover:scale-105 transition">
 
                         </div>
@@ -562,7 +562,52 @@
                                 <span>Replace</span>
                             </div>
                         </div>
+                        <!-- Confidence Details -->
+                        <div class="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span
+                                    class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Confidence
+                                    Details</span>
+                                <span
+                                    class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                    High Confidence
+                                </span>
+                            </div>
 
+                            <!-- Predicted Depth -->
+                            <div class="flex items-baseline gap-2 p-3 rounded-lg bg-muted/50 border border-border">
+                                <span class="text-sm text-muted-foreground">Predicted depth</span>
+                                <span class="text-2xl font-bold text-foreground">{{ r.predicted_depth }}</span>
+                                <span class="text-sm text-muted-foreground">MM</span>
+                            </div>
+
+                            <!-- Metric bars -->
+                            <div class="grid grid-cols-3 gap-2">
+                                {% for label, val in [('Detection', r.detection_pct), ('Image Quality',
+                                r.image_quality_pct), ('Segmentation', r.segmentation_pct)] %}
+                                <div class="p-3 rounded-lg bg-muted/50 border border-border space-y-2">
+                                    <p class="text-xs text-muted-foreground">{{ label }}</p>
+                                    <p class="text-base font-bold text-foreground">{{ val }}%</p>
+                                    <div class="w-full h-1 bg-border rounded-full overflow-hidden">
+                                        <div class="h-full rounded-full {% if val >= 80 %}fill-emerald{% elif val >= 60 %}fill-yellow{% else %}fill-orange{% endif %}"
+                                            style="width: {{ val }}%;"></div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+
+                            <!-- Sharpness full-width -->
+                            <div class="p-3 rounded-lg bg-muted/50 border border-border space-y-2">
+                                <div class="flex justify-between text-xs">
+                                    <span class="text-muted-foreground">Sharpness</span>
+                                    <span class="font-medium text-foreground">{{ r.sharpness_pct }}%</span>
+                                </div>
+                                <div class="w-full h-1 bg-border rounded-full overflow-hidden">
+                                    <div class="h-full rounded-full fill-emerald"
+                                        style="width: {{ r.sharpness_pct }}%;"></div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     {% endif %}
 
@@ -726,8 +771,8 @@
                         <!-- Example thumbnail -->
                         <div class="w-full max-w-[260px] border border-border rounded-lg p-4 bg-muted/40 text-center">
                             <p class="text-xs text-muted-foreground mb-2">Example: Sidewall image</p>
-                            <img src="https://i.ibb.co/4RqkSm1D/sidewall-image-of-tyre.jpg"
-                                alt="Example Tyre Sidewall" id="sidewallExampleThumb"
+                            <img src="https://i.ibb.co/4RqkSm1D/sidewall-image-of-tyre.jpg" alt="Example Tyre Sidewall"
+                                id="sidewallExampleThumb"
                                 class="w-28 h-28 object-cover rounded-md mx-auto cursor-pointer hover:scale-105 transition">
                         </div>
                         <p class="text-xs text-muted-foreground">

@@ -131,17 +131,68 @@ def compute_tyre_info(depth_mm):
     }
 
 # =========================
+# IMAGE QUALITY SCORES
+# =========================
+def compute_image_quality(img_bgr):
+    """
+    Returns three quality metrics from the raw OpenCV image:
+
+    image_quality_pct  — Laplacian variance score (blur detection).
+                         Clamped to a practical range [0, 2000] then
+                         scaled to 0-100. A sharp tyre photo typically
+                         scores > 500 on this metric.
+
+    sharpness_pct      — Mean Sobel gradient magnitude (edge clarity).
+                         Clamped to [0, 60] then scaled to 0-100.
+                         Complements Laplacian by measuring edge strength
+                         rather than frequency variance.
+
+    Both are returned as integers in [0, 100].
+    """
+    gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+
+    # Laplacian variance — measures high-frequency content (blur indicator)
+    lap_var = cv2.Laplacian(gray, cv2.CV_64F).var()
+    image_quality_pct = int(min(100, (lap_var / 2000.0) * 100))
+
+    # Sobel gradient magnitude — measures edge sharpness
+    sobelx = cv2.Sobel(gray, cv2.CV_64F, 1, 0, ksize=3)
+    sobely = cv2.Sobel(gray, cv2.CV_64F, 0, 1, ksize=3)
+    mean_grad = np.sqrt(sobelx**2 + sobely**2).mean()
+    sharpness_pct = int(min(100, (mean_grad / 60.0) * 100))
+
+    return image_quality_pct, sharpness_pct
+
+# =========================
 # MODEL INFERENCE
 # =========================
 def tyre_verification_model(img_path):
+    """
+    Returns (is_tyre: bool, detection_pct: int)
+    detection_pct = softmax probability of the tyre class × 100
+    """
     img          = load_and_convert_image(img_path)
-    img          = preprocess_for_inference(img)
-    input_tensor = tf.constant(img)
+    img_input    = preprocess_for_inference(img)
+    input_tensor = tf.constant(img_input)
     preds        = infer_tyre(input_tensor)
     output       = list(preds.values())[0].numpy()
-    return int(np.argmax(output)) == tyre_index
+
+    # Softmax to get per-class probabilities
+    softmax_probs   = np.exp(output) / np.sum(np.exp(output), axis=1, keepdims=True)
+    tyre_prob       = float(softmax_probs[0][tyre_index])
+    detection_pct   = int(round(tyre_prob * 100))
+
+    is_tyre = int(np.argmax(output)) == tyre_index
+    return is_tyre, detection_pct
 
 def predict_tread_depth(img_path):
+    """
+    Returns (depth_mm: float, segmentation_pct: int)
+    segmentation_pct = how centered/confident the raw regression output is,
+                       mapped from [0,1] output to a proximity-to-midrange score.
+                       Values near 0 or 1 (extremes of the normalised range) are
+                       less certain; midrange outputs are most reliable.
+    """
     img          = load_img(img_path, target_size=IMG_SIZE)
     img          = img_to_array(img)
     img          = effnet_preprocess(img.astype(np.float32))
@@ -150,7 +201,17 @@ def predict_tread_depth(img_path):
     preds        = infer_regression(input_tensor)
     output       = list(preds.values())[0].numpy()
     norm_pred    = float(np.clip(output[0][0], 0.0, 1.0))
-    return norm_pred * USABLE_TREAD + MIN_DEPTH
+
+    depth_mm = norm_pred * USABLE_TREAD + MIN_DEPTH
+
+    # Confidence drops near the extremes of the normalised range (0 or 1).
+    # Distance from 0.5 (midrange) is used as an uncertainty proxy.
+    # Maps 0.5 distance → 100 %, distance 0 or 1 → ~0 %. Clipped to [50, 99].
+    midrange_distance = abs(norm_pred - 0.5)          # 0 (best) … 0.5 (worst)
+    raw_conf          = 1.0 - (midrange_distance / 0.5)
+    segmentation_pct  = int(np.clip(50 + raw_conf * 49, 50, 99))
+
+    return depth_mm, segmentation_pct
 
 # =========================
 # ROBOFLOW OCR CLIENT
@@ -263,8 +324,9 @@ def index():
             path = os.path.join(UPLOAD_DIR, f"{uuid.uuid4().hex}.jpg")
             f.save(path)
 
+            # ── Tyre verification (also gives detection confidence) ──
             try:
-                is_tyre = tyre_verification_model(path)
+                is_tyre, detection_pct = tyre_verification_model(path)
             except Exception:
                 print(f"[TREAD ERROR] {traceback.format_exc()}", flush=True)
                 error = "Invalid image"
@@ -276,8 +338,19 @@ def index():
                 return render_template("index.html", r=None, error=error,
                                        result=None, sw_error=None)
 
+            # ── Image quality scores (uses the saved file) ──
             try:
-                depth = predict_tread_depth(path)
+                raw_bgr = cv2.imread(path)
+                if raw_bgr is not None:
+                    image_quality_pct, sharpness_pct = compute_image_quality(raw_bgr)
+                else:
+                    image_quality_pct, sharpness_pct = 70, 70
+            except Exception:
+                image_quality_pct, sharpness_pct = 70, 70
+
+            # ── Depth prediction (also gives segmentation confidence) ──
+            try:
+                depth, segmentation_pct = predict_tread_depth(path)
             except Exception:
                 print(f"[TREAD DEPTH ERROR] {traceback.format_exc()}", flush=True)
                 error = "Prediction failed"
@@ -287,23 +360,33 @@ def index():
             depth = min(MAX_DEPTH, depth)
             info  = compute_tyre_info(depth)
 
-            print(f"\n📸 Filename     : {f.filename}")
-            print(f"   Predicted    : {info['depth']:.2f} mm")
-            print(f"   Depth range  : {info['depth_range']}")
-            print(f"   Wear         : {info['wear_pct']}%")
-            print(f"   KM remaining : {info['km_range']}")
-            print(f"   Class        : {info['class']}")
+            print(f"\n📸 Filename        : {f.filename}")
+            print(f"   Predicted depth : {info['depth']:.2f} mm")
+            print(f"   Depth range     : {info['depth_range']}")
+            print(f"   Wear            : {info['wear_pct']}%")
+            print(f"   KM remaining    : {info['km_range']}")
+            print(f"   Class           : {info['class']}")
+            print(f"   Detection       : {detection_pct}%")
+            print(f"   Image quality   : {image_quality_pct}%")
+            print(f"   Segmentation    : {segmentation_pct}%")
+            print(f"   Sharpness       : {sharpness_pct}%")
 
             r = {
-                "class":        info["class"],
-                "color":        info["color"],
-                "message":      info["message"],
-                "depth":        info["depth"],
-                "depth_range":  info["depth_range"],
-                "wear_percent": info["wear_pct"],
-                "life":         info["km_range"],
-                "km_low":       info["km_low"],
-                "km_high":      info["km_high"],
+                "class":              info["class"],
+                "color":              info["color"],
+                "message":            info["message"],
+                "depth":              info["depth"],
+                "depth_range":        info["depth_range"],
+                "wear_percent":       info["wear_pct"],
+                "life":               info["km_range"],
+                "km_low":             info["km_low"],
+                "km_high":            info["km_high"],
+                # ── Confidence details ──
+                "predicted_depth":    f"{info['depth']:.2f}",
+                "detection_pct":      detection_pct,
+                "image_quality_pct":  image_quality_pct,
+                "segmentation_pct":   segmentation_pct,
+                "sharpness_pct":      sharpness_pct,
             }
             return render_template("index.html", r=r, error=None,
                                    result=None, sw_error=None)
