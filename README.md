@@ -1,11 +1,14 @@
 ---
 title: Tyre Wearout Detection
-emoji: 🏆
-colorFrom: pink
-colorTo: yellow
+emoji: 🚗
+colorFrom: blue
+colorTo: green
 sdk: docker
+app_file: app.py
 pinned: false
-license: mit
+header: mini
 ---
 
-Check out the configuration reference at https://huggingface.co/docs/hub/spaces-config-reference
+# Tyre Wearout Detection System
+
+AI-powered tyre wear analysis and sidewall text extractor.

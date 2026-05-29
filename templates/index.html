@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TyreVision AI - Tyre Wear Detection</title>
+    <meta name="description"
+        content="AI-powered tyre wear detection using deep learning. Upload a tyre image to analyze tread depth, expected life, and wear percentage.">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- jQuery -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind Config -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        background: 'oklch(0.13 0.01 260)',
+                        foreground: 'oklch(0.98 0 0)',
+                        card: 'oklch(0.18 0.01 260)',
+                        'card-foreground': 'oklch(0.98 0 0)',
+                        primary: 'oklch(0.65 0.2 145)',
+                        'primary-foreground': 'oklch(0.13 0.01 260)',
+                        secondary: 'oklch(0.25 0.01 260)',
+                        'secondary-foreground': 'oklch(0.98 0 0)',
+                        muted: 'oklch(0.22 0.01 260)',
+                        'muted-foreground': 'oklch(0.65 0 0)',
+                        accent: 'oklch(0.55 0.18 250)',
+                        'accent-foreground': 'oklch(0.98 0 0)',
+                        border: 'oklch(0.28 0.01 260)',
+                        input: 'oklch(0.22 0.01 260)',
+                        destructive: '#ef4444',
+                        warning: '#f59e0b',
+                        success: 'oklch(0.65 0.2 145)',
+                        emerald: {
+                            400: '#34d399',
+                            500: '#10b981',
+                        },
+                        yellow: {
+                            500: '#eab308',
+                        },
+                        orange: {
+                            500: '#f97316',
+                        },
+                        red: {
+                            500: '#ef4444',
+                        },
+                    },
+                },
+            },
+        }
+    </script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: oklch(0.13 0.01 260);
+            color: oklch(0.98 0 0);
+            font-family: 'Inter', system-ui, sans-serif;
+            min-height: 100vh;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: oklch(0.13 0.01 260);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: oklch(0.28 0.01 260);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: oklch(0.35 0.01 260);
+        }
+
+        @keyframes spin {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes fade-in-up {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes bounce {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-25%);
+            }
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .animate-spin {
+            animation: spin 1s linear infinite;
+        }
+
+        .animate-pulse {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        .animate-bounce {
+            animation: bounce 1s infinite;
+        }
+
+        .animate-fade-in {
+            animation: fade-in-up 0.5s ease-out forwards;
+        }
+
+        .drop-zone {
+            transition: all 0.3s ease;
+        }
+
+        .drop-zone.drag-over {
+            border-color: oklch(0.65 0.2 145);
+            background-color: oklch(0.65 0.2 145 / 0.05);
+            transform: scale(1.02);
+        }
+
+        .progress-bar {
+            transition: width 1s ease-out;
+        }
+
+        .feature-card {
+            transition: all 0.3s ease;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-4px);
+            border-color: oklch(0.65 0.2 145 / 0.3);
+            background-color: oklch(0.22 0.01 260 / 0.3);
+        }
+
+        .btn-primary {
+            background-color: oklch(0.65 0.2 145);
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background-color: oklch(0.60 0.2 145);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background-color: oklch(0.25 0.01 260);
+            transition: all 0.2s ease;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background-color: oklch(0.28 0.01 260);
+        }
+
+        .status-green {
+            background-color: rgba(16, 185, 129, 0.1);
+            border-color: rgba(16, 185, 129, 0.3);
+            color: #10b981;
+        }
+
+        .status-emerald {
+            background-color: rgba(16, 185, 129, 0.1);
+            border-color: rgba(16, 185, 129, 0.3);
+            color: #10b981;
+        }
+
+        .status-yellow {
+            background-color: rgba(234, 179, 8, 0.1);
+            border-color: rgba(234, 179, 8, 0.3);
+            color: #eab308;
+        }
+
+        .status-orange {
+            background-color: rgba(249, 115, 22, 0.1);
+            border-color: rgba(249, 115, 22, 0.3);
+            color: #f97316;
+        }
+
+        .status-red {
+            background-color: rgba(239, 68, 68, 0.1);
+            border-color: rgba(239, 68, 68, 0.3);
+            color: #ef4444;
+        }
+
+        .fill-green {
+            background-color: #10b981;
+        }
+
+        .fill-emerald {
+            background-color: #10b981;
+        }
+
+        .fill-yellow {
+            background-color: #eab308;
+        }
+
+        .fill-orange {
+            background-color: #f97316;
+        }
+
+        .fill-red {
+            background-color: #ef4444;
+        }
+    </style>
+</head>
+
+<body class="flex flex-col min-h-screen">
+    <!-- Header -->
+    <header class="sticky top-0 z-50 border-b border-border bg-card/50 backdrop-blur-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div
+                        class="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="10" />
+                            <circle cx="12" cy="12" r="6" />
+                            <circle cx="12" cy="12" r="2" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold text-foreground leading-tight">Tyre Vision</h1>
+                        <p class="text-xs text-muted-foreground">AI Wear Analysis</p>
+                    </div>
+                </div>
+                <nav class="hidden md:flex items-center gap-6">
+                    <a href="#how-it-works"
+                        class="text-sm text-muted-foreground hover:text-foreground transition-colors">How it Works</a>
+                    <a href="#features"
+                        class="text-sm text-muted-foreground hover:text-foreground transition-colors">Features</a>
+                </nav>
+                <div class="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted px-3 py-1.5 rounded-full">
+                    <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+                    <span>System Online</span>
+                </div>
+            </div>
+        </div>
+    </header>
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Hero -->
+        <section class="text-center mb-10">
+            <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-foreground mb-4">
+                Tyre Wearout Detection Using <span class="text-primary">Deep Learning</span>
+            </h2>
+            <!-- <p class="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+                Upload a photo of your tyre and let our AI-powered system analyze tread depth,
+                wear patterns, and remaining lifespan with precision accuracy.
+            </p> -->
+        </section>
+
+        <!-- Upload + Results -->
+        <section class="grid lg:grid-cols-2 gap-6 mb-12">
+            <!-- ── LEFT: Image Uploader ── -->
+            <div class="bg-card rounded-xl border border-border h-full">
+                <div class="p-5 pb-4 border-b border-border">
+                    <h3 class="text-lg font-semibold text-foreground flex items-center gap-2">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                            <circle cx="8.5" cy="8.5" r="1.5" />
+                            <polyline points="21 15 16 10 5 21" />
+                        </svg>
+                        Upload Tread Image of Tyre (Front Profile)
+                    </h3>
+                </div>
+                <div class="p-5 space-y-4">
+                    <!-- Flask form — posts to same URL, multipart -->
+                    <form id="tyreForm" method="POST" action="/" enctype="multipart/form-data">
+                        <input type="hidden" name="form_type" value="tread">
+                        <!-- Hidden file inputs (names match Flask's request.files) -->
+                        <input type="file" id="fileGallery" name="fileGallery" accept="image/*" class="hidden">
+                        <input type="file" id="fileCamera" name="fileCamera" accept="image/*" capture="environment"
+                            class="hidden">
+                        <!-- Drop Zone -->
+                        <div id="dropZone"
+                            class="drop-zone relative min-h-[280px] border-2 border-dashed border-border rounded-xl flex flex-col items-center justify-center cursor-pointer hover:border-muted-foreground/50 hover:bg-muted/50 transition-all">
+                            <!-- Default State -->
+                            <div id="uploadPrompt" class="flex flex-col items-center gap-4 p-6 text-center">
+                                <div class="w-16 h-16 rounded-2xl bg-muted flex items-center justify-center">
+                                    <svg class="w-8 h-8 text-muted-foreground" fill="none" stroke="currentColor"
+                                        stroke-width="2" viewBox="0 0 24 24">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                        <polyline points="17 8 12 3 7 8" />
+                                        <line x1="12" y1="3" x2="12" y2="15" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-foreground font-medium mb-1">Drop your tyre image here</p>
+                                    <p class="text-sm text-muted-foreground">or click to browse from your device</p>
+                                </div>
+                                <div class="flex items-center gap-2 text-xs text-muted-foreground">
+                                    <span class="px-2 py-1 bg-muted rounded">JPG</span>
+                                    <span class="px-2 py-1 bg-muted rounded">PNG</span>
+                                    <span class="px-2 py-1 bg-muted rounded">HEIC</span>
+                                </div>
+                            </div>
+                            <!-- Preview State -->
+                            <div id="imagePreview" class="hidden w-full h-full min-h-[280px] p-4 relative">
+                                <img id="previewImg" src="" alt="Selected tyre"
+                                    class="w-full h-full object-contain rounded-lg max-h-[260px]">
+                                <p id="heicText" class="hidden text-sm text-muted-foreground text-center mt-6">
+                                    📸 HEIC image selected. Preview not supported in browser.
+                                    <br>But image will still be analyzed.
+                                </p>
+                                <button type="button" id="removeImage"
+                                    class="absolute top-2 right-2 p-2 bg-background/80 backdrop-blur-sm rounded-full hover:bg-background transition-colors border border-border">
+                                    <svg class="w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor"
+                                        stroke-width="2" viewBox="0 0 24 24">
+                                        <line x1="18" y1="6" x2="6" y2="18" />
+                                        <line x1="6" y1="6" x2="18" y2="18" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <!-- Gallery / Camera buttons -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <button type="button" id="uploadBtn"
+                                class="btn-secondary h-12 rounded-lg text-secondary-foreground font-medium flex items-center justify-center gap-2 mt-4 mb-4">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                                    viewBox="0 0 24 24">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                    <polyline points="17 8 12 3 7 8" />
+                                    <line x1="12" y1="3" x2="12" y2="15" />
+                                </svg>
+                                Upload
+                            </button>
+                            <button type="button" id="cameraBtn"
+                                class="btn-secondary h-12 rounded-lg text-secondary-foreground font-medium flex items-center justify-center gap-2 mt-4 mb-4">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                                    viewBox="0 0 24 24">
+                                    <path
+                                        d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                                    <circle cx="12" cy="13" r="4" />
+                                </svg>
+                                Camera
+                            </button>
+                        </div>
+
+                        <!-- Analyze / Submit Button -->
+                        <button type="submit" id="analyzeBtn" disabled
+                            class="btn-primary w-full h-14 rounded-xl text-white font-semibold flex items-center justify-center gap-2 text-base disabled:opacity-70 disabled:cursor-not-allowed disabled:text-white">
+                            <svg id="analyzeBtnIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <circle cx="11" cy="11" r="8" />
+                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                            </svg>
+                            <span id="btnText" class="text-white">Verify &amp; Predict</span>
+                        </button>
+
+                    </form><!-- /form -->
+
+                    <!-- Reset Button (outside form) -->
+                    <button id="resetBtn"
+                        class="hidden w-full py-2 text-muted-foreground hover:text-foreground transition-colors text-sm font-medium flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <polyline points="1 4 1 10 7 10" />
+                            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                        </svg>
+                        Start Over
+                    </button>
+                </div>
+            </div>
+            <!-- /LEFT -->
+
+            <!-- ── RIGHT: Results Panel ── -->
+            <div class="bg-card rounded-xl border border-border h-full">
+                <div class="p-5 pb-4 border-b border-border">
+                    <h3 class="text-lg font-semibold text-foreground flex items-center gap-2">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <line x1="18" y1="20" x2="18" y2="10" />
+                            <line x1="12" y1="20" x2="12" y2="4" />
+                            <line x1="6" y1="20" x2="6" y2="14" />
+                        </svg>
+                        Thread Depth Analysis Results
+                    </h3>
+                </div>
+                <div class="p-5">
+
+                    <!-- ── ERROR state (Flask) ── -->
+                    {% if error %}
+                    <div
+                        class="min-h-[340px] flex flex-col items-center justify-center text-center gap-5 animate-fade-in">
+
+                        <!-- Large Icon -->
+                        <div
+                            class="w-24 h-24 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center">
+                            <svg class="w-12 h-12 text-red-400" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="10" />
+                                <line x1="15" y1="9" x2="9" y2="15" />
+                                <line x1="9" y1="9" x2="15" y2="15" />
+                            </svg>
+                        </div>
+
+                        <!-- Main Message -->
+                        <div>
+                            <h4 class="text-xl font-semibold text-red-400 mb-2">
+                                Image Not Recognized
+                            </h4>
+
+                            <p class="text-sm text-muted-foreground max-w-[260px] mx-auto">
+                                The uploaded image does not appear to be a tyre. Please upload a clear
+                                image of a tyre tread for accurate analysis.
+                            </p>
+                        </div>
+
+                        <!-- Illustration / Placeholder -->
+                        <div class="w-full max-w-[260px] border border-border rounded-lg p-4 bg-muted/40 text-center">
+
+                            <p class="text-xs text-muted-foreground mb-2">
+                                Example: Tyre tread image
+                            </p>
+                            <img src="https://i.ibb.co/Q3HSk3ML/tread-image-of-tyre.jpg"
+                                alt="Example Tyre" id="exampleThumb"
+                                class="w-28 h-28 object-cover rounded-md mx-auto cursor-pointer hover:scale-105 transition">
+
+                        </div>
+                        <!-- Hint -->
+                        <p class="text-xs text-muted-foreground">
+                            Tip: Capture the tyre tread area clearly for best results.
+                        </p>
+                    </div>
+                    {% endif %}
+
+                    <!-- ── EMPTY state  (shown when no result yet) ── -->
+                    {% if not r and not error %}
+                    <div id="emptyState"
+                        class="min-h-[340px] flex flex-col items-center justify-center gap-4 text-center">
+                        <div class="w-20 h-20 rounded-2xl bg-muted flex items-center justify-center">
+                            <svg class="w-10 h-10 text-muted-foreground/50" fill="none" stroke="currentColor"
+                                stroke-width="2" viewBox="0 0 24 24">
+                                <line x1="18" y1="20" x2="18" y2="10" />
+                                <line x1="12" y1="20" x2="12" y2="4" />
+                                <line x1="6" y1="20" x2="6" y2="14" />
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="text-foreground font-medium mb-1">No analysis yet</p>
+                            <p class="text-sm text-muted-foreground max-w-[250px]">Upload a tyre image and click verify
+                                to see detailed wear analysis</p>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- ── RESULTS state (Flask populated) ── -->
+                    {% if r %}
+                    <div class="space-y-5 animate-fade-in">
+
+                        <!-- Status Badge -->
+                        <div class="p-4 rounded-xl border text-center
+                            {% if r.color == 'green' or r.color == 'emerald' %}status-emerald
+                            {% elif r.color == 'yellow' %}status-yellow
+                            {% elif r.color == 'orange' %}status-orange
+                            {% elif r.color == 'red' %}status-red
+                            {% endif %}">
+                            <div class="flex items-center justify-center gap-2 mb-2">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2"
+                                    viewBox="0 0 24 24">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                                    <polyline points="22 4 12 14.01 9 11.01" />
+                                </svg>
+                                <span class="text-2xl font-bold">{{ r.class }}</span>
+                            </div>
+                            <p class="text-sm opacity-80">{{ r.message }}</p>
+                        </div>
+
+                        <!-- Stats Grid -->
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="p-3 rounded-xl bg-muted/50 border border-border text-center">
+                                <p class="text-lg font-bold text-foreground">{{ r.depth_range }} MM</p>
+                                <p class="text-xs text-muted-foreground">Tyre Tread Depth</p>
+                            </div>
+                            <div class="p-3 rounded-xl bg-muted/50 border border-border text-center">
+                                <p class="text-lg font-bold text-foreground">{{ r.life }} KM</p>
+                                <p class="text-xs text-muted-foreground">Expected Life</p>
+                            </div>
+                            <div class="p-3 rounded-xl bg-muted/50 border border-border text-center">
+                                <p class="text-lg font-bold text-foreground">{{ r.wear_percent }}%</p>
+                                <p class="text-xs text-muted-foreground">Wear Level</p>
+                            </div>
+                        </div>
+
+                        <!-- Wear Progress Bar -->
+                        <div class="space-y-3">
+                            <div class="flex justify-between text-sm">
+                                <span class="text-muted-foreground">Wear Progress</span>
+                                <span class="font-medium">{{ r.wear_percent }}% Worn</span>
+                            </div>
+                            <div class="w-full h-3 bg-muted rounded-full overflow-hidden">
+                                <div class="h-full rounded-full
+                                    {% if r.color == 'green' or r.color == 'emerald' %}fill-emerald
+                                    {% elif r.color == 'yellow' %}fill-yellow
+                                    {% elif r.color == 'orange' %}fill-orange
+                                    {% elif r.color == 'red' %}fill-red
+                                    {% endif %}" style="width:
+                                        {% if r.class == 'New' %}10%
+                                        {% elif r.class == 'Light Wear' %}30%
+                                        {% elif r.class == 'Moderate Wear' %}55%
+                                        {% elif r.class == 'Advanced Wear' %}75%
+                                        {% elif r.class == 'Replace' %}95%
+                                        {% else %}{{ r.wear_percent }}%
+                                        {% endif %};">
+                                </div>
+                            </div>
+                            <div class="flex justify-between text-xs text-muted-foreground">
+                                <span>New</span>
+                                <span>Replace</span>
+                            </div>
+                        </div>
+
+                    </div>
+                    {% endif %}
+
+                </div>
+            </div>
+            <!-- /RIGHT -->
+        </section>
+
+        <!-- Side wall text extractor -->
+        <section id="sidewall-section" class="grid lg:grid-cols-2 gap-6 mb-12">
+            <!-- ── LEFT: Image Uploader ── -->
+            <div class="bg-card rounded-xl border border-border h-full">
+                <div class="p-5 pb-4 border-b border-border">
+                    <h3 class="text-lg font-semibold text-foreground flex items-center gap-2">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                            <circle cx="8.5" cy="8.5" r="1.5" />
+                            <polyline points="21 15 16 10 5 21" />
+                        </svg>
+                        Upload Sidewall Image of Tyre (Side Profile)
+                    </h3>
+                </div>
+                <div class="p-5 space-y-4">
+                    <form id="sidewallForm" action="/#sidewall-section" method="POST" enctype="multipart/form-data">
+                        <input type="hidden" name="form_type" value="sidewall">
+                        <input type="file" id="sidewallFileGallery" name="file" accept="image/*" class="hidden">
+                        <input type="file" id="sidewallFileCamera" name="file" accept="image/*" capture="environment"
+                            class="hidden">
+
+                        <!-- Drop Zone -->
+                        <div id="sidewallDropZone"
+                            class="drop-zone relative min-h-[280px] border-2 border-dashed border-border rounded-xl flex flex-col items-center justify-center cursor-pointer hover:border-muted-foreground/50 hover:bg-muted/50 transition-all">
+
+                            <!-- Default State -->
+                            <div id="sidewallUploadPrompt" class="flex flex-col items-center gap-4 p-6 text-center">
+                                <div class="w-16 h-16 rounded-2xl bg-muted flex items-center justify-center">
+                                    <svg class="w-8 h-8 text-muted-foreground" fill="none" stroke="currentColor"
+                                        stroke-width="2" viewBox="0 0 24 24">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                        <polyline points="17 8 12 3 7 8" />
+                                        <line x1="12" y1="3" x2="12" y2="15" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-foreground font-medium mb-1">Drop your tyre sidewall image here</p>
+                                    <p class="text-sm text-muted-foreground">or click to browse from your device</p>
+                                </div>
+                                <div class="flex items-center gap-2 text-xs text-muted-foreground">
+                                    <span class="px-2 py-1 bg-muted rounded">JPG</span>
+                                    <span class="px-2 py-1 bg-muted rounded">PNG</span>
+                                    <span class="px-2 py-1 bg-muted rounded">HEIC</span>
+                                </div>
+                            </div>
+
+                            <!-- Preview State -->
+                            <div id="sidewallImagePreview" class="hidden w-full h-full min-h-[280px] p-4 relative">
+                                <img id="sidewallPreviewImg" src="" alt="Selected tyre sidewall"
+                                    class="w-full h-full object-contain rounded-lg max-h-[260px]">
+                                <p id="sidewallHeicText" class="hidden text-sm text-muted-foreground text-center mt-6">
+                                    📸 HEIC image selected. Preview not supported in browser.<br>But image will still be
+                                    analyzed.
+                                </p>
+                                <button type="button" id="sidewallRemoveImage"
+                                    class="absolute top-2 right-2 p-2 bg-background/80 backdrop-blur-sm rounded-full hover:bg-background transition-colors border border-border">
+                                    <svg class="w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor"
+                                        stroke-width="2" viewBox="0 0 24 24">
+                                        <line x1="18" y1="6" x2="6" y2="18" />
+                                        <line x1="6" y1="6" x2="18" y2="18" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Gallery / Camera buttons -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <button type="button" id="sidewallUploadBtn"
+                                class="btn-secondary h-12 rounded-lg text-secondary-foreground font-medium flex items-center justify-center gap-2 mt-4 mb-4">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                                    viewBox="0 0 24 24">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                    <polyline points="17 8 12 3 7 8" />
+                                    <line x1="12" y1="3" x2="12" y2="15" />
+                                </svg>
+                                Upload
+                            </button>
+                            <button type="button" id="sidewallCameraBtn"
+                                class="btn-secondary h-12 rounded-lg text-secondary-foreground font-medium flex items-center justify-center gap-2 mt-4 mb-4">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                                    viewBox="0 0 24 24">
+                                    <path
+                                        d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                                    <circle cx="12" cy="13" r="4" />
+                                </svg>
+                                Camera
+                            </button>
+                        </div>
+
+                        <!-- Analyze / Submit Button -->
+                        <button type="submit" id="sidewallAnalyzeBtn" disabled
+                            class="btn-primary w-full h-14 rounded-xl text-white font-semibold flex items-center justify-center gap-2 text-base disabled:opacity-70 disabled:cursor-not-allowed disabled:text-white">
+                            <svg id="sidewallAnalyzeBtnIcon" class="w-5 h-5" fill="none" stroke="currentColor"
+                                stroke-width="2" viewBox="0 0 24 24">
+                                <circle cx="11" cy="11" r="8" />
+                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                            </svg>
+                            <span id="sidewallBtnText" class="text-white">Extract &amp; Analyze</span>
+                        </button>
+                    </form>
+
+                    <!-- Reset Button (outside form) -->
+                    <button id="sidewallResetBtn"
+                        class="hidden w-full py-2 text-muted-foreground hover:text-foreground transition-colors text-sm font-medium flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <polyline points="1 4 1 10 7 10" />
+                            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                        </svg>
+                        Start Over
+                    </button>
+                </div>
+            </div>
+            <!-- /LEFT -->
+
+            <!-- ── RIGHT: Sidewall Results Panel ── -->
+            <div class="bg-card rounded-xl border border-border h-full">
+                <div class="p-5 pb-4 border-b border-border">
+                    <h3 class="text-lg font-semibold text-foreground flex items-center gap-2">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="16" y1="13" x2="8" y2="13" />
+                            <line x1="16" y1="17" x2="8" y2="17" />
+                            <polyline points="10 9 9 9 8 9" />
+                        </svg>
+                        Extracted Sidewall Details
+                    </h3>
+                </div>
+                <div class="p-5">
+
+                    <!-- ── ERROR state ── -->
+                    {% if sw_error %}
+                    <div
+                        class="min-h-[340px] flex flex-col items-center justify-center text-center gap-5 animate-fade-in">
+                        <div
+                            class="w-24 h-24 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center">
+                            <svg class="w-12 h-12 text-red-400" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="10" />
+                                <line x1="15" y1="9" x2="9" y2="15" />
+                                <line x1="9" y1="9" x2="15" y2="15" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h4 class="text-xl font-semibold text-red-400 mb-2">Image Not Recognized</h4>
+                            <p class="text-sm text-muted-foreground max-w-[260px] mx-auto">
+                                The uploaded image does not appear to be a tyre sidewall. Please upload a clear image of
+                                the tyre sidewall markings.
+                            </p>
+                        </div>
+                        <!-- Example thumbnail -->
+                        <div class="w-full max-w-[260px] border border-border rounded-lg p-4 bg-muted/40 text-center">
+                            <p class="text-xs text-muted-foreground mb-2">Example: Sidewall image</p>
+                            <img src="https://i.ibb.co/4RqkSm1D/sidewall-image-of-tyre.jpg"
+                                alt="Example Tyre Sidewall" id="sidewallExampleThumb"
+                                class="w-28 h-28 object-cover rounded-md mx-auto cursor-pointer hover:scale-105 transition">
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Tip: Capture the sidewall markings (size, brand, DOT code) clearly for best results.
+                        </p>
+                    </div>
+                    {% endif %}
+
+                    <!-- ── EMPTY state ── -->
+                    {% if not result and not sw_error %}
+                    <div id="sidewallEmptyState"
+                        class="min-h-[340px] flex flex-col items-center justify-center gap-4 text-center">
+                        <div class="w-20 h-20 rounded-2xl bg-muted flex items-center justify-center">
+                            <svg class="w-10 h-10 text-muted-foreground/50" fill="none" stroke="currentColor"
+                                stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                                <line x1="16" y1="13" x2="8" y2="13" />
+                                <line x1="16" y1="17" x2="8" y2="17" />
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="text-foreground font-medium mb-1">No extraction yet</p>
+                            <p class="text-sm text-muted-foreground max-w-[250px]">Upload a tyre sidewall image to
+                                extract size, brand, DOT code and other markings</p>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- ── RESULTS state ── -->
+                    {% if result %}
+                    <div class="space-y-4 animate-fade-in">
+                        <div class="rounded-xl border border-border bg-muted/30 p-4 flex items-center gap-4">
+                            <div
+                                class="w-12 h-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
+                                <svg class="w-6 h-6 text-primary" fill="none" stroke="currentColor" stroke-width="2"
+                                    viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="10" />
+                                    <circle cx="12" cy="12" r="3" />
+                                </svg>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xl font-bold text-foreground truncate">
+                                    {{ result.company_name }}
+                                    {% if result.model != "N/A" %}
+                                    <span class="text-muted-foreground font-normal text-base"> · {{ result.model
+                                        }}</span>
+                                    {% endif %}
+                                </p>
+                                <p class="text-sm text-muted-foreground">{{ result.tire_size }}</p>
+                            </div>
+                            <div class="ml-auto shrink-0">
+                                <span
+                                    class="px-3 py-1 rounded-lg text-sm font-semibold bg-primary/10 text-primary border border-primary/20">
+                                    {{ result.type }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- ── Stats grid: Load / Speed / DOT ── -->
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="rounded-xl border border-border bg-muted/40 p-3 text-center space-y-1">
+                                <p class="text-xs text-muted-foreground uppercase tracking-wide">Load Index</p>
+                                <p class="text-2xl font-bold text-foreground">{{ result.load_index }}</p>
+                                <p class="text-xs text-muted-foreground">{{ result.max_load_kg }} kg max</p>
+                            </div>
+                            <div class="rounded-xl border border-border bg-muted/40 p-3 text-center space-y-1">
+                                <p class="text-xs text-muted-foreground uppercase tracking-wide">Speed Rating</p>
+                                <p class="text-2xl font-bold text-foreground">{{ result.speed_index }}</p>
+                                <p class="text-xs text-muted-foreground">{{ result.max_speed_kmh }} km/h max</p>
+                            </div>
+                            <div class="rounded-xl border border-border bg-muted/40 p-3 text-center space-y-1">
+                                <p class="text-xs text-muted-foreground uppercase tracking-wide">DOT Code</p>
+                                <p class="text-lg font-bold text-foreground">{{ result.dot_dom }}</p>
+                                <p class="text-xs text-muted-foreground">{{ result.manufacturing_date }}</p>
+                            </div>
+                        </div>
+                        <div class="rounded-xl border border-border bg-muted/30 overflow-hidden">
+                            <div class="px-4 py-2 border-b border-border bg-muted/50 flex items-center justify-between">
+                                <span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Full
+                                    Details</span>
+                                <button id="swCopyBtn" onclick="
+                    const t = [
+                        'Brand: {{ result.company_name }}',
+                        'Model: {{ result.model }}',
+                        'Tyre Size: {{ result.tire_size }}',
+                        'Load Index: {{ result.load_index }} ({{ result.max_load_kg }} kg)',
+                        'Speed Index: {{ result.speed_index }} ({{ result.max_speed_kmh }} km/h)',
+                        'DOT Code: {{ result.dot_dom }}',
+                        'Manufacturing Date: {{ result.manufacturing_date }}',
+                        'Manufacturer: {{ result.manufacturer }}',
+                        'Type: {{ result.type }}'
+                    ].join('\n');
+                    navigator.clipboard.writeText(t);
+                    this.innerHTML = '✓ Copied';
+                    setTimeout(() => this.innerHTML = 'Copy', 2000);
+                " class="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2"
+                                        viewBox="0 0 24 24">
+                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                                    </svg>
+                                    Copy
+                                </button>
+                            </div>
+
+                            <!-- Row macro -->
+                            <dl class="divide-y divide-border">
+                                {% set rows = [
+                                ("🏷️", "Brand", result.company_name),
+                                ("🔖", "Model", result.model),
+                                ("📐", "Tyre Size", result.tire_size),
+                                ("⚖️", "Load Index", result.load_index ~ " (" ~ result.max_load_kg ~ " kg)"),
+                                ("🏎️", "Speed Rating", result.speed_index ~ " (" ~ result.max_speed_kmh ~ " km/h)"),
+                                ("🔢", "DOT Code", result.dot_dom),
+                                ("📅", "Manufacturing Date", result.manufacturing_date),
+                                ("🏭", "Manufacturer", result.manufacturer),
+                                ("🔧", "Type", result.type),
+                                ] %}
+                                {% for icon, label, value in rows %}
+                                <div
+                                    class="flex items-center justify-between px-4 py-3 hover:bg-muted/40 transition-colors">
+                                    <dt class="text-sm text-muted-foreground flex items-center gap-2">
+                                        <span>{{ icon }}</span>{{ label }}
+                                    </dt>
+                                    <dd class="text-sm font-medium text-foreground text-right max-w-[55%] truncate"
+                                        title="{{ value }}">{{ value }}</dd>
+                                </div>
+                                {% endfor %}
+                            </dl>
+                        </div>
+
+                    </div>
+                    {% endif %}
+
+                </div>
+            </div>
+            <!-- /RIGHT -->
+        </section>
+
+
+        <!-- Feature Cards -->
+        <section id="features" class="mb-12">
+            <div class="text-center mb-8">
+                <h2 class="text-2xl font-bold text-foreground mb-2">Why TyreVision?</h2>
+                <p class="text-muted-foreground">Advanced technology for smarter tyre maintenance</p>
+            </div>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="feature-card p-5 rounded-xl bg-card border border-border">
+                    <div class="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center mb-4">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path
+                                d="M12 2a4 4 0 0 0-4 4v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4z" />
+                            <circle cx="12" cy="14" r="2" />
+                        </svg>
+                    </div>
+                    <h3 class="font-semibold text-foreground mb-2">Deep Learning AI</h3>
+                    <p class="text-sm text-muted-foreground leading-relaxed">Powered by advanced neural networks trained
+                        on thousands of tyre images for accurate predictions.</p>
+                </div>
+                <div class="feature-card p-5 rounded-xl bg-card border border-border">
+                    <div class="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center mb-4">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                        </svg>
+                    </div>
+                    <h3 class="font-semibold text-foreground mb-2">Instant Analysis</h3>
+                    <p class="text-sm text-muted-foreground leading-relaxed">Get comprehensive wear analysis in seconds
+                        with our optimized inference engine.</p>
+                </div>
+                <div class="feature-card p-5 rounded-xl bg-card border border-border">
+                    <div class="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center mb-4">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="10" />
+                            <circle cx="12" cy="12" r="6" />
+                            <circle cx="12" cy="12" r="2" />
+                        </svg>
+                    </div>
+                    <h3 class="font-semibold text-foreground mb-2">Precise Measurements</h3>
+                    <p class="text-sm text-muted-foreground leading-relaxed">Accurate tread depth estimation and wear
+                        pattern detection for reliable results.</p>
+                </div>
+                <div class="feature-card p-5 rounded-xl bg-card border border-border">
+                    <div class="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center mb-4">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        </svg>
+                    </div>
+                    <h3 class="font-semibold text-foreground mb-2">Safety First</h3>
+                    <p class="text-sm text-muted-foreground leading-relaxed">Proactive wear alerts help you maintain
+                        optimal tyre condition for safer driving.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- How It Works -->
+        <section id="how-it-works" class="mb-12">
+            <h3 class="text-2xl font-bold text-center text-foreground mb-8">How It Works</h3>
+            <div class="grid md:grid-cols-3 gap-6">
+                <div class="bg-card rounded-xl border border-border p-6 text-center relative">
+                    <div
+                        class="absolute -top-3 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center text-sm">
+                        1</div>
+                    <div class="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center mx-auto mb-4 mt-2">
+                        <svg class="w-7 h-7 text-primary" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path
+                                d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                            <circle cx="12" cy="13" r="4" />
+                        </svg>
+                    </div>
+                    <h4 class="text-lg font-semibold text-foreground mb-2">Capture Image</h4>
+                    <p class="text-sm text-muted-foreground">Take a clear photo of your tyre tread or upload an existing
+                        image</p>
+                </div>
+                <div class="bg-card rounded-xl border border-border p-6 text-center relative">
+                    <div
+                        class="absolute -top-3 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center text-sm">
+                        2</div>
+                    <div class="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center mx-auto mb-4 mt-2">
+                        <svg class="w-7 h-7 text-primary" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                            <line x1="8" y1="21" x2="16" y2="21" />
+                            <line x1="12" y1="17" x2="12" y2="21" />
+                        </svg>
+                    </div>
+                    <h4 class="text-lg font-semibold text-foreground mb-2">AI Analysis</h4>
+                    <p class="text-sm text-muted-forereads">Our deep learning model analyzes wear patterns and tread
+                        depth</p>
+                </div>
+                <div class="bg-card rounded-xl border border-border p-6 text-center relative">
+                    <div
+                        class="absolute -top-3 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center text-sm">
+                        3</div>
+                    <div class="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center mx-auto mb-4 mt-2">
+                        <svg class="w-7 h-7 text-primary" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                            <polyline points="22 4 12 14.01 9 11.01" />
+                        </svg>
+                    </div>
+                    <h4 class="text-lg font-semibold text-foreground mb-2">Get Results</h4>
+                    <p class="text-sm text-muted-foreground">Receive detailed insights with recommendations for your
+                        tyre health</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-border py-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <p class="text-sm text-muted-foreground">TyreVision AI - Intelligent Tyre Wear Detection System</p>
+            <p class="text-xs text-muted-foreground mt-2">Powered by Deep Learning Technology</p>
+        </div>
+    </footer>
+
+    <!-- ═══════════════════════════════════════════════ -->
+    <!-- SIDEWALL EXAMPLE IMAGE MODAL                   -->
+    <!-- ═══════════════════════════════════════════════ -->
+    <div id="sidewallExampleModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50">
+        <div class="relative">
+            <img src="https://i.ibb.co/4RqkSm1D/sidewall-image-of-tyre.jpg"
+                class="max-w-[90vw] max-h-[90vh] rounded-lg shadow-xl" alt="Example Sidewall">
+            <button id="sidewallCloseExample"
+                class="absolute -top-3 -right-3 bg-white text-black rounded-full w-8 h-8 text-lg font-bold flex items-center justify-center">
+                ×
+            </button>
+        </div>
+    </div>
+    <!-- Example Image Modal -->
+    <div id="exampleModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50">
+
+        <div class="relative">
+
+            <img src="https://i.ibb.co/Q3HSk3ML/tread-image-of-tyre.jpg"
+                class="max-w-[90vw] max-h-[90vh] rounded-lg shadow-xl">
+
+            <button id="closeExample"
+                class="absolute -top-3 -right-3 bg-white text-black rounded-full w-8 h-8 text-lg font-bold">
+                ×
+            </button>
+
+        </div>
+
+    </div>
+    </div>
+
+
+    <!-- ═══════════════════════════════════════════════ -->
+    <!-- SIDEWALL JAVASCRIPT                            -->
+    <!-- ═══════════════════════════════════════════════ -->
+    <script>
+            (function () {
+                /* ── Elements ── */
+                const swGalleryInput = document.getElementById("sidewallFileGallery");
+                const swCameraInput = document.getElementById("sidewallFileCamera");
+                const swUploadBtn = document.getElementById("sidewallUploadBtn");
+                const swCameraBtn = document.getElementById("sidewallCameraBtn");
+                const swDropZone = document.getElementById("sidewallDropZone");
+                const swUploadPrompt = document.getElementById("sidewallUploadPrompt");
+                const swImagePreview = document.getElementById("sidewallImagePreview");
+                const swPreviewImg = document.getElementById("sidewallPreviewImg");
+                const swHeicText = document.getElementById("sidewallHeicText");
+                const swRemoveImage = document.getElementById("sidewallRemoveImage");
+                const swAnalyzeBtn = document.getElementById("sidewallAnalyzeBtn");
+                const swBtnText = document.getElementById("sidewallBtnText");
+                const swAnalyzeIcon = document.getElementById("sidewallAnalyzeBtnIcon");
+                const swResetBtn = document.getElementById("sidewallResetBtn");
+                const swForm = document.getElementById("sidewallForm");
+
+                /* ── Modal ── */
+                const swExampleThumb = document.getElementById("sidewallExampleThumb");
+                const swModal = document.getElementById("sidewallExampleModal");
+                const swCloseModal = document.getElementById("sidewallCloseExample");
+
+                if (swExampleThumb && swModal) {
+                    swExampleThumb.addEventListener("click", () => {
+                        swModal.classList.remove("hidden");
+                        swModal.classList.add("flex");
+                    });
+                    swCloseModal.addEventListener("click", () => {
+                        swModal.classList.add("hidden");
+                        swModal.classList.remove("flex");
+                    });
+                    swModal.addEventListener("click", (e) => {
+                        if (e.target === swModal) {
+                            swModal.classList.add("hidden");
+                            swModal.classList.remove("flex");
+                        }
+                    });
+                }
+
+                /* ── Helpers ── */
+                function showPreview(file) {
+                    const isHeic = file.name.toLowerCase().endsWith(".heic");
+                    swUploadPrompt.classList.add("hidden");
+                    swImagePreview.classList.remove("hidden");
+                    swAnalyzeBtn.disabled = false;
+                    swResetBtn.classList.remove("hidden");
+
+                    if (isHeic) {
+                        swPreviewImg.classList.add("hidden");
+                        swHeicText.classList.remove("hidden");
+                    } else {
+                        swHeicText.classList.add("hidden");
+                        swPreviewImg.classList.remove("hidden");
+                        const reader = new FileReader();
+                        reader.onload = (e) => { swPreviewImg.src = e.target.result; };
+                        reader.readAsDataURL(file);
+                    }
+                }
+
+                function resetSidewall() {
+                    swGalleryInput.value = "";
+                    swCameraInput.value = "";
+                    swUploadPrompt.classList.remove("hidden");
+                    swImagePreview.classList.add("hidden");
+                    swPreviewImg.src = "";
+                    swHeicText.classList.add("hidden");
+                    swPreviewImg.classList.remove("hidden");
+                    swAnalyzeBtn.disabled = true;
+                    swResetBtn.classList.add("hidden");
+                }
+
+                /* ── Wire up Upload button → gallery input ── */
+                swUploadBtn.addEventListener("click", () => swGalleryInput.click());
+
+                /* ── Wire up Camera button → camera input ── */
+                swCameraBtn.addEventListener("click", () => swCameraInput.click());
+
+                /* ── File chosen via gallery ── */
+                swGalleryInput.addEventListener("change", () => {
+                    if (swGalleryInput.files[0]) showPreview(swGalleryInput.files[0]);
+                });
+
+                /* ── File chosen via camera ── */
+                swCameraInput.addEventListener("change", () => {
+                    if (swCameraInput.files[0]) showPreview(swCameraInput.files[0]);
+                });
+
+                /* ── Drop zone click → gallery input ── */
+                swDropZone.addEventListener("click", (e) => {
+                    // Don't re-fire if clicking the remove button inside the zone
+                    if (e.target.closest("#sidewallRemoveImage")) return;
+                    swGalleryInput.click();
+                });
+
+                /* ── Drag & Drop ── */
+                swDropZone.addEventListener("dragover", (e) => {
+                    e.preventDefault();
+                    swDropZone.classList.add("border-primary");
+                });
+                swDropZone.addEventListener("dragleave", () => {
+                    swDropZone.classList.remove("border-primary");
+                });
+                swDropZone.addEventListener("drop", (e) => {
+                    e.preventDefault();
+                    swDropZone.classList.remove("border-primary");
+                    const file = e.dataTransfer.files[0];
+                    if (file && file.type.startsWith("image/")) {
+                        // Inject into the gallery input so the form submits it
+                        const dt = new DataTransfer();
+                        dt.items.add(file);
+                        swGalleryInput.files = dt.files;
+                        showPreview(file);
+                    }
+                });
+
+                /* ── Remove / Reset ── */
+                swRemoveImage.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    resetSidewall();
+                });
+                swResetBtn.addEventListener("click", resetSidewall);
+
+                /* ── Submit: show loading state ── */
+                swForm.addEventListener("submit", (e) => {
+                    // Make sure at least one input has a file
+                    const hasFile = swGalleryInput.files.length > 0 || swCameraInput.files.length > 0;
+                    if (!hasFile) { e.preventDefault(); return; }
+
+                    swAnalyzeBtn.disabled = true;
+                    swBtnText.textContent = "Analyzing…";
+                    swAnalyzeIcon.innerHTML = `
+            <circle cx="12" cy="12" r="10" stroke-dasharray="31.4" stroke-dashoffset="31.4"
+                style="animation:spin 1s linear infinite;transform-origin:center">
+            </circle>`;
+                });
+            })();
+    </script>
+    <script>
+        const exampleThumb = document.getElementById("exampleThumb");
+        const exampleModal = document.getElementById("exampleModal");
+        const closeExample = document.getElementById("closeExample");
+
+        // Open modal
+        exampleThumb.addEventListener("click", () => {
+            exampleModal.classList.remove("hidden");
+            exampleModal.classList.add("flex");
+        });
+
+        // Close modal
+        closeExample.addEventListener("click", () => {
+            exampleModal.classList.add("hidden");
+            exampleModal.classList.remove("flex");
+        });
+
+        // Close when clicking outside the image
+        exampleModal.addEventListener("click", (e) => {
+            if (e.target === exampleModal) {
+                exampleModal.classList.add("hidden");
+                exampleModal.classList.remove("flex");
+            }
+        });
+    </script>
+    <script>
+        $(document).ready(function () {
+            const $dropZone = $('#dropZone');
+            const $fileGallery = $('#fileGallery');
+            const $fileCamera = $('#fileCamera');
+            const $uploadPrompt = $('#uploadPrompt');
+            const $imagePreview = $('#imagePreview');
+            const $previewImg = $('#previewImg');
+            const $removeImage = $('#removeImage');
+            const $uploadBtn = $('#uploadBtn');
+            const $cameraBtn = $('#cameraBtn');
+            const $analyzeBtn = $('#analyzeBtn');
+            const $btnText = $('#btnText');
+            const $resetBtn = $('#resetBtn');
+            const $tyreForm = $('#tyreForm');
+            let selectedImageUrl = null;
+            {% if r or error %}
+            $resetBtn.removeClass('hidden');
+            {% endif %}
+            $dropZone.on('click', function (e) {
+                if (!$(e.target).closest('#removeImage').length && !selectedImageUrl) {
+                    $fileGallery.click();
+                }
+            });
+            $uploadBtn.on('click', function (e) { e.stopPropagation(); $fileGallery.click(); });
+            $cameraBtn.on('click', function (e) { e.stopPropagation(); $fileCamera.click(); });
+            $fileGallery.on('change', function (e) { handleFile(e.target.files[0]); });
+            $fileCamera.on('change', function (e) { handleFile(e.target.files[0]); });
+            function handleFile(file) {
+                if (!file) return;
+                const name = file.name.toLowerCase();
+                if (name.endsWith('.heic')) {
+                    $previewImg.addClass('hidden');
+                    $('#heicText').removeClass('hidden');
+                } else {
+                    $('#heicText').addClass('hidden');
+                    if (selectedImageUrl) URL.revokeObjectURL(selectedImageUrl);
+                    selectedImageUrl = URL.createObjectURL(file);
+                    $previewImg.attr('src', selectedImageUrl).removeClass('hidden');
+                }
+                $uploadPrompt.addClass('hidden');
+                $imagePreview.removeClass('hidden');
+                $dropZone.addClass('border-primary/50 bg-primary/5').removeClass('cursor-pointer');
+                $analyzeBtn.prop('disabled', false);
+                $resetBtn.removeClass('hidden');
+            }
+            $removeImage.on('click', function (e) { e.stopPropagation(); resetUpload(); });
+            $resetBtn.on('click', function () { window.location.href = window.location.pathname; });
+            function resetUpload() {
+                if (selectedImageUrl) { URL.revokeObjectURL(selectedImageUrl); selectedImageUrl = null; }
+                $fileGallery.val('');
+                $fileCamera.val('');
+                $previewImg.attr('src', '').addClass('hidden');
+                $uploadPrompt.removeClass('hidden');
+                $imagePreview.addClass('hidden');
+                $dropZone.removeClass('border-primary/50 bg-primary/5').addClass('cursor-pointer');
+                $analyzeBtn.prop('disabled', true);
+                $resetBtn.addClass('hidden');
+            }
+            $dropZone.on('dragover', function (e) {
+                e.preventDefault();
+                if (!selectedImageUrl) $(this).addClass('drag-over');
+            });
+            $dropZone.on('dragleave', function (e) { e.preventDefault(); $(this).removeClass('drag-over'); });
+            $dropZone.on('drop', function (e) {
+                e.preventDefault();
+                $(this).removeClass('drag-over');
+                const file = e.originalEvent.dataTransfer.files[0];
+                if (file && file.type.startsWith('image/')) {
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    $fileGallery[0].files = dt.files;
+                    handleFile(file);
+                }
+            });
+            $tyreForm.on('submit', function (e) {
+                if (!$fileGallery[0].files.length && !$fileCamera[0].files.length) {
+                    e.preventDefault();
+                    alert('Please upload or capture a tyre image first.');
+                    return false;
+                }
+                $analyzeBtn.prop('disabled', true);
+                $('#analyzeBtnIcon').removeClass('animate-spin');
+                $uploadBtn.prop('disabled', true);
+                $cameraBtn.prop('disabled', true);
+                let dots = 0;
+                setInterval(function () {
+                    dots = (dots + 1) % 4;
+                    $btnText.text("Verifying & Predicting" + ".".repeat(dots));
+                }, 400);
+            });
+        });
+    </script>
+</body>
+
+</html>
